@@ -9,7 +9,7 @@ import { findRelevantKbArticles } from './db.ts';
 
 const GEMINI_RETRY_DELAYS_MS = [1000, 2000, 4000];
 
-function getGeminiClient(): GoogleGenAI {
+function getGeminiClient(apiVersion?: string): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
@@ -19,6 +19,7 @@ function getGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      apiVersion,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -227,29 +228,30 @@ export async function transcribeAudioWithGemini(
   base64Audio: string,
   mimeType: string
 ): Promise<string> {
-  const ai = getGeminiClient();
+  const ai = getGeminiClient('v1beta');
   const cleanMimeType = mimeType.split(';')[0] || 'audio/webm';
+  const audioFile = await ai.files.upload({
+    file: new Blob([Buffer.from(base64Audio, 'base64')], { type: cleanMimeType }),
+    config: { mimeType: cleanMimeType },
+  });
 
-  const audioPart = {
-    inlineData: {
-      mimeType: cleanMimeType,
-      data: base64Audio,
-    },
-  };
-
-  const response = await ai.models.generateContent({
+  const response = await ai.interactions.create({
     model: 'gemini-3.5-transcribe',
-    contents: {
-      parts: [
-        audioPart,
-        {
-          text: 'Transcribe exactamente este audio en español con puntuación natural para la descripción de un ticket de soporte técnico. Devuelve únicamente la transcripción sin comentarios adicionales.',
-        },
-      ],
+    input: [
+      {
+        type: 'audio',
+        uri: audioFile.uri,
+        mime_type: audioFile.mimeType,
+      },
+    ],
+    generation_config: {
+      transcription_config: {
+        language_codes: ['es-419'],
+      },
     },
   });
 
-  const transcript = (response.text ?? '').trim();
+  const transcript = (response.output_text ?? '').trim();
   if (!transcript) {
     throw new Error('No se detectó voz clara en la grabación de audio.');
   }
