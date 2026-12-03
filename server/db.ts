@@ -8,7 +8,8 @@ import type {
   TicketMessage,
 } from '../src/types/helpdesk.ts';
 
-const DB_PATH = path.resolve(process.cwd(), 'soportech.db');
+const DB_PATH =
+  process.env.VERCEL === '1' ? ':memory:' : path.resolve(process.cwd(), 'soportech.db');
 const db = new Database(DB_PATH);
 
 db.pragma('journal_mode = WAL');

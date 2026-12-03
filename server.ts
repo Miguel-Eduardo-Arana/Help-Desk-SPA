@@ -28,6 +28,7 @@ import type { AgentStructuredSuggestion } from './src/types/helpdesk.ts';
 initDatabase();
 
 const app = express();
+export default app;
 const PORT = 3000;
 
 app.use(express.json({ limit: '15mb' }));
@@ -336,13 +337,17 @@ app.delete('/api/kb/:id', (req, res) => {
   }
 });
 
+function serveProductionApp(): void {
+  const staticPath = path.resolve(process.cwd(), process.env.VERCEL === '1' ? 'public' : 'dist');
+  app.use(express.static(staticPath));
+  app.get('*', (_req, res) => {
+    res.sendFile(path.join(staticPath, 'index.html'));
+  });
+}
+
 async function startServer() {
   if (process.env.NODE_ENV === 'production') {
-    const distPath = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('/{*splat}', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    serveProductionApp();
   } else {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -356,4 +361,8 @@ async function startServer() {
   });
 }
 
-startServer();
+if (process.env.VERCEL === '1') {
+  serveProductionApp();
+} else {
+  startServer();
+}
