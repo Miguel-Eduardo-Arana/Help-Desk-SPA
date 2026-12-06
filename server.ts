@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
 import {
   addTicketMessage,
   createKnowledgeArticle,
@@ -349,6 +348,7 @@ async function startServer() {
   if (process.env.NODE_ENV === 'production') {
     serveProductionApp();
   } else {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
